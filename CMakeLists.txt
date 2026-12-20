@@ -20,6 +20,11 @@ add_executable(visionApp
     src/core/FileSource.h
     src/core/FileSource.cpp
     src/core/FrameQueue.h
+    src/core/DetectResult.h
+    src/core/DefectDetector.h
+    src/core/DefectDetector.cpp
+    src/core/Calibration.h
+    src/core/Calibration.cpp
 
 )
 target_include_directories(visionApp PRIVATE src ${OpenCV_INCLUDE_DIRS})
