@@ -19,8 +19,15 @@ endif()
 
 # ---- core：算法与数据层（不依赖 Qt），编成静态库 ----
 add_library(visionCore STATIC
+    src/core/Frame.h
+    src/core/IFrameSource.h
+    src/core/FileSource.h
     src/core/FileSource.cpp
+    src/core/FrameQueue.h
+    src/core/DetectResult.h
+    src/core/DefectDetector.h
     src/core/DefectDetector.cpp
+    src/core/Calibration.h
     src/core/Calibration.cpp
 )
 target_include_directories(visionCore PUBLIC src)
