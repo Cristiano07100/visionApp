@@ -13,22 +13,24 @@ set(CMAKE_AUTOMOC ON)
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 find_package(OpenCV REQUIRED)
 
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
+
+# ---- core：算法与数据层（不依赖 Qt），编成静态库 ----
+add_library(visionCore STATIC
+    src/core/FileSource.cpp
+    src/core/DefectDetector.cpp
+    src/core/Calibration.cpp
+)
+target_include_directories(visionCore PUBLIC src)
+target_link_libraries(visionCore PUBLIC ${OpenCV_LIBS})
+
+# ---- app：可执行文件（依赖 Qt） ----
 add_executable(visionApp
     main.cpp
-    src/core/Frame.h
-    src/core/IFrameSource.h
-    src/core/FileSource.h
-    src/core/FileSource.cpp
-    src/core/FrameQueue.h
-    src/core/DetectResult.h
-    src/core/DefectDetector.h
-    src/core/DefectDetector.cpp
-    src/core/Calibration.h
-    src/core/Calibration.cpp
-
 )
-target_include_directories(visionApp PRIVATE src ${OpenCV_INCLUDE_DIRS})
-target_link_libraries(visionApp PRIVATE Qt6::Widgets ${OpenCV_LIBS})
+target_link_libraries(visionApp PRIVATE visionCore Qt6::Widgets)
 
 # 编译产物统一放到 build 目录（避免污染源码目录）
 set_target_properties(visionApp PROPERTIES
