@@ -1,62 +1,56 @@
 #include <iostream>
+#include <QCoreApplication>
+#include <QThread>
 #include <opencv2/imgcodecs.hpp>
-#include <opencv2/imgproc.hpp>
-#include <opencv2/highgui.hpp>
-#include "core/Calibration.h"
+#include "core/FileSource.h"
+#include "core/FrameQueue.h"
 #include "core/DefectDetector.h"
+#include "app/DetectResultMeta.h"
+#include "app/DetectionWorker.h"
 
-// 在图上画出所有缺陷框
-static void drawDefects(cv::Mat& vis, const DetectResult& r)
+int main(int argc, char** argv)
 {
-    for (size_t i = 0; i < r.defects.size(); i++) {
-        const Defect& d = r.defects[i];            // 取第 i 条，用引用不拷贝
-        if (d.reason == "no target") continue;
-        cv::Point2f pts[4];
-        d.box.points(pts);
-        for (int j = 0; j < 4; j++)
-            cv::line(vis, pts[j], pts[(j + 1) % 4], cv::Scalar(0, 0, 255), 4);
-    }
-}
+    QCoreApplication app(argc, argv);
+    qRegisterMetaType<DetectResult>("DetectResult");
 
-int main()
-{
-    // 1) Calibration：去畸变
-    Calibration cal;
-    if (!cal.load("D:/projectCode/xiangJiBiaoDing/calib.yml")) {
-        std::cout << "load calib failed\n"; return -1;
-    }
-    cv::Mat left = cv::imread("D:/projectCode/xiangJiBiaoDing/Rescources/left01.jpg");
-    cv::Mat fixed = cal.undistort(left);
-    std::cout << "undist: " << left.cols << "x" << left.rows
-              << " -> " << fixed.cols << "x" << fixed.rows << "\n";
+    FileSource src("D:/projectCode/pixelScale/res", true);
+    if (!src.open()) { std::cout << "open failed\n"; return -1; }
 
-    // 2) 检测 OK 件
+    FrameQueue q(8);
     DefectDetector det(85.6 / 860.905);
-    cv::Mat img = cv::imread(R"(D:\projectCode\pixelScale\res\card1.jpg)");
-    if (img.empty()) { std::cout << "imread failed\n"; return -1; }
 
-    DetectResult r1 = det.detect(img);
-    std::cout << "card1:   ok=" << r1.ok << " defects=" << r1.defects.size() << "\n";
-    cv::Mat vis1 = img.clone();
-    drawDefects(vis1, r1);
-    cv::imwrite("D:/projectCode/mainProject/visionApp/demo_ok.jpg", vis1);
+    DetectionWorker* worker = new DetectionWorker(&q, &det);   // 注意：无 parent
+    QThread thread;
+    worker->moveToThread(&thread);
 
-    // 3) 检测 NG 件（缩 90%）
-    cv::Mat small;
-    cv::resize(img, small, cv::Size(), 0.9, 0.9);
-    DetectResult r2 = det.detect(small);
-    std::cout << "card_ng: ok=" << r2.ok << " defects=" << r2.defects.size() << "\n";
-    if (!r2.defects.empty())
-        std::cout << "  reason=" << r2.defects[0].reason << "\n";
-    cv::Mat vis2 = small.clone();
-    drawDefects(vis2, r2);
-    cv::imwrite("D:/projectCode/mainProject/visionApp/demo_ng.jpg", vis2);
+    // 线程起来后 → 跑 worker 的消费循环
+    QObject::connect(&thread, &QThread::started, worker, &DetectionWorker::run);
 
-    // 4) 弹窗
-    cv::namedWindow("OK", cv::WINDOW_NORMAL);
-    cv::imshow("OK", vis1);
-    cv::namedWindow("NG", cv::WINDOW_NORMAL);
-    cv::imshow("NG", vis2);
-    cv::waitKey(0);          // 按任意键退出
-    return 0;
+    // 每出一帧结果 → 主线程打印；第 8 帧后按顺序叫停
+    int got = 0;
+    QObject::connect(worker, &DetectionWorker::resultReady, &app,
+                     [&](const DetectResult& r) {
+                         std::cout << "result frame=" << r.frameId << " ok=" << r.ok
+                                   << " defects=" << r.defects.size() << "\n";
+                         if (++got == 8) { worker->requestStop(); q.stop(); }
+                     });
+
+    // worker 干完 → 线程退出；线程退完 → 事件循环退出
+    QObject::connect(worker, &DetectionWorker::finished, &app, [&]() { thread.quit(); });
+    QObject::connect(&thread, &QThread::finished, worker, &QObject::deleteLater);
+    QObject::connect(&thread, &QThread::finished, &app, &QCoreApplication::quit);
+
+    // 主线程先塞 8 帧（当采集线程用）
+    cv::Mat m; uint64_t id = 0;
+    for (int i = 0; i < 8; ++i) {
+        if (!src.grab(m)) break;
+        Frame f; f.image = m; f.id = id++; f.tsUs = 0;
+        q.put(std::move(f));
+    }
+
+    thread.start();
+    int rc = app.exec();
+    thread.wait();
+    std::cout << "done dropped=" << q.dropped() << "\n";
+    return rc;
 }

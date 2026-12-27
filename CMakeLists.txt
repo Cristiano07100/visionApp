@@ -36,6 +36,9 @@ target_link_libraries(visionCore PUBLIC ${OpenCV_LIBS})
 # ---- app：可执行文件（依赖 Qt） ----
 add_executable(visionApp
     main.cpp
+    src/app/DetectionWorker.h
+    src/app/DetectionWorker.cpp
+    src/app/DetectResultMeta.h
 )
 target_link_libraries(visionApp PRIVATE visionCore Qt6::Widgets)
 

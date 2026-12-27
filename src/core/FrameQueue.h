@@ -43,13 +43,14 @@ public:
         bool woke=cv_.wait_for(lock,std::chrono::milliseconds(timeoutMs),[this](){
             return !q_.empty()||stop_;
         });
+
         if(!woke)
         {
             return TakeStatus::Timeout;
         }
         if(q_.empty())
         {
-           return  TakeStatus::Stopped;
+            return  TakeStatus::Stopped;
         }
         out=q_.front();
         q_.pop_front();
@@ -73,7 +74,7 @@ public:
 private:
     std::mutex mu_;
     std::condition_variable cv_;
-    std::deque<Frame> q_;
+    std::deque<Frame> q_;//存放帧的容器
     size_t maxSize_;  //容量上限
     size_t dropped_ =0;//丢帧数量
     bool stop_ = false;//停止标志
