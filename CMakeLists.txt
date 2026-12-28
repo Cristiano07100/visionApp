@@ -29,6 +29,8 @@ add_library(visionCore STATIC
     src/core/DefectDetector.cpp
     src/core/Calibration.h
     src/core/Calibration.cpp
+     src/core/Config.h
+     src/core/Config.cpp
 )
 target_include_directories(visionCore PUBLIC src)
 target_link_libraries(visionCore PUBLIC ${OpenCV_LIBS})
@@ -39,6 +41,8 @@ add_executable(visionApp
     src/app/DetectionWorker.h
     src/app/DetectionWorker.cpp
     src/app/DetectResultMeta.h
+    config.ini
+
 )
 target_link_libraries(visionApp PRIVATE visionCore Qt6::Widgets)
 

@@ -1,4 +1,7 @@
 #include <iostream>
+#include <thread>
+#include <chrono>
+#include <atomic>
 #include <QCoreApplication>
 #include <QThread>
 #include <opencv2/imgcodecs.hpp>
@@ -7,17 +10,33 @@
 #include "core/DefectDetector.h"
 #include "app/DetectResultMeta.h"
 #include "app/DetectionWorker.h"
+#include "core/Config.h"
+static int64_t nowUs()
+{
+    using namespace std::chrono;
+    return duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count();
+}
 
 int main(int argc, char** argv)
 {
     QCoreApplication app(argc, argv);
     qRegisterMetaType<DetectResult>("DetectResult");
 
-    FileSource src("D:/projectCode/pixelScale/res", true);
+    Config cfg;
+    if (!cfg.load("D:/projectCode/mainProject/visionApp/config.ini")) {
+        std::cout << "load config failed\n";
+        return -1;
+    }
+    std::cout << "cfg mmPerPx=" << cfg.mmPerPx() << " std=" << cfg.stdShortMm()
+              << " tol=" << cfg.tolMm() << " cap=" << cfg.queueCapacity()
+              << " loop=" << cfg.sourceLoop() << "\n";
+
+
+    FileSource src(cfg.sourcePath(), cfg.sourceLoop());
     if (!src.open()) { std::cout << "open failed\n"; return -1; }
 
-    FrameQueue q(8);
-    DefectDetector det(85.6 / 860.905);
+    FrameQueue q(cfg.queueCapacity());
+    DefectDetector det(cfg.mmPerPx(), cfg.stdShortMm(), cfg.tolMm());
 
     DetectionWorker* worker = new DetectionWorker(&q, &det);   // 注意：无 parent
     QThread thread;
@@ -32,7 +51,7 @@ int main(int argc, char** argv)
                      [&](const DetectResult& r) {
                          std::cout << "result frame=" << r.frameId << " ok=" << r.ok
                                    << " defects=" << r.defects.size() << "\n";
-                         if (++got == 8) { worker->requestStop(); q.stop(); }
+                          ++got;
                      });
 
     // worker 干完 → 线程退出；线程退完 → 事件循环退出
@@ -40,17 +59,34 @@ int main(int argc, char** argv)
     QObject::connect(&thread, &QThread::finished, worker, &QObject::deleteLater);
     QObject::connect(&thread, &QThread::finished, &app, &QCoreApplication::quit);
 
-    // 主线程先塞 8 帧（当采集线程用）
-    cv::Mat m; uint64_t id = 0;
-    for (int i = 0; i < 8; ++i) {
-        if (!src.grab(m)) break;
-        Frame f; f.image = m; f.id = id++; f.tsUs = 0;
-        q.put(std::move(f));
-    }
+    thread.start();    // 先让算法线程起来，免得队列先被塞满
+    // 当采集线程
+    std::atomic<bool> collecting{true};
+    std::thread collector([&](){
+        cv::Mat m;
+        int id=0;
+        for(int i=0;i<20&&collecting.load();i++)
+        {
+            if(!src.grab(m))
+            {
+                break;
+            }
+            Frame f;
+            f.id=i;
+            f.image=m;
+            f.tsUs=nowUs();
+            q.put(std::move(f));
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+         q.stop();
+    });
 
-    thread.start();
+
+
     int rc = app.exec();
+    collecting = false;
+    collector.join();
     thread.wait();
-    std::cout << "done dropped=" << q.dropped() << "\n";
+    std::cout << "done got=" << got << " dropped=" << q.dropped() << "\n";
     return rc;
 }

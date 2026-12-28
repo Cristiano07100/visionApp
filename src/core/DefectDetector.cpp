@@ -1,6 +1,6 @@
 #include "core/DefectDetector.h"
 
-DefectDetector::DefectDetector(double mmPerPx):mmPerPx_(mmPerPx)
+DefectDetector::DefectDetector(double mmPerPx, double stdShortMm , double tolMm ):mmPerPx_(mmPerPx), stdShortMm_(stdShortMm), tolMm_(tolMm)
 {
 
 }
@@ -40,10 +40,9 @@ DetectResult DefectDetector::detect(const cv::Mat &frame)const
     double longPx  = std::max(rr.size.width, rr.size.height);
     double s =shortPx*this->mmPerPx_;
     double l =longPx*this->mmPerPx_;
-    //自定义标准
-    const double stdShort = 54.0;        // 标准短边
-    const double tol      = 2.0;         // 允许 ±2mm
-    if(std::abs(s-stdShort)>tol)
+
+
+    if(std::abs(s - stdShortMm_) > tolMm_)
     {
         Defect d;
         d.area_px=cv::contourArea(cons[maxIdx]);
