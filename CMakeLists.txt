@@ -31,6 +31,8 @@ add_library(visionCore STATIC
     src/core/Calibration.cpp
      src/core/Config.h
      src/core/Config.cpp
+     src/core/MockSource.h
+     src/core/MockSource.cpp
 )
 target_include_directories(visionCore PUBLIC src)
 target_link_libraries(visionCore PUBLIC ${OpenCV_LIBS})

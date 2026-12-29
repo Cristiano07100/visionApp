@@ -11,6 +11,7 @@
 #include "app/DetectResultMeta.h"
 #include "app/DetectionWorker.h"
 #include "core/Config.h"
+#include "core/MockSource.h"
 static int64_t nowUs()
 {
     using namespace std::chrono;
@@ -32,8 +33,8 @@ int main(int argc, char** argv)
               << " loop=" << cfg.sourceLoop() << "\n";
 
 
-    FileSource src(cfg.sourcePath(), cfg.sourceLoop());
-    if (!src.open()) { std::cout << "open failed\n"; return -1; }
+    MockSource mock(30.0, 700, 1000);
+    if (!mock.open()) { std::cout << "mock open failed\n"; return -1; }
 
     FrameQueue q(cfg.queueCapacity());
     DefectDetector det(cfg.mmPerPx(), cfg.stdShortMm(), cfg.tolMm());
@@ -67,7 +68,7 @@ int main(int argc, char** argv)
         int id=0;
         for(int i=0;i<20&&collecting.load();i++)
         {
-            if(!src.grab(m))
+            if(!mock.grab(m))
             {
                 break;
             }
