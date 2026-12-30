@@ -44,6 +44,8 @@ add_executable(visionApp
     src/app/DetectionWorker.cpp
     src/app/DetectResultMeta.h
     config.ini
+    src/app/MainWindow.h
+    src/app/MainWindow.cpp
 
 )
 target_link_libraries(visionApp PRIVATE visionCore Qt6::Widgets)
