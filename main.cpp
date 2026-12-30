@@ -77,7 +77,7 @@ int main(int argc, char** argv)
             f.image=m;
             f.tsUs=nowUs();
             q.put(std::move(f));
-            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+
         }
          q.stop();
     });

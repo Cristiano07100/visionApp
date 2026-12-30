@@ -52,3 +52,13 @@ target_link_libraries(visionApp PRIVATE visionCore Qt6::Widgets)
 set_target_properties(visionApp PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}
 )
+
+
+#
+add_executable(visionTests
+    src/tests/test_framequeue.cpp
+)
+target_link_libraries(visionTests PRIVATE visionCore)
+set_target_properties(visionTests PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}
+)
