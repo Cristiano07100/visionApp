@@ -46,6 +46,7 @@ add_executable(visionApp
     config.ini
     src/app/MainWindow.h
     src/app/MainWindow.cpp
+    src/app/ResultModel.h src/app/ResultModel.cpp
 
 )
 target_link_libraries(visionApp PRIVATE visionCore Qt6::Widgets)
